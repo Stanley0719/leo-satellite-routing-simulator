@@ -1,0 +1,1229 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08111f">
+  <title>Orbit Relay — LEO 路由模擬器</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #08111f;
+      --panel: #101b2b;
+      --panel-soft: #142236;
+      --line: rgba(154, 179, 211, .12);
+      --muted: #7f91aa;
+      --text: #edf4ff;
+      --cyan: #66e1df;
+      --blue: #7aa7ff;
+      --green: #83e2b1;
+      --amber: #ffd17a;
+      --red: #ff8790;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      min-width: 340px;
+      margin: 0;
+      background:
+        radial-gradient(ellipse at 12% -12%, rgba(39, 94, 145, .2), transparent 36rem),
+        var(--bg);
+      color: var(--text);
+    }
+    button, input { font: inherit; }
+    button { color: inherit; }
+    .app { max-width: 1600px; min-height: 100vh; margin: 0 auto; padding: 26px 34px 34px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 25px; }
+    .brand { display: flex; align-items: center; gap: 13px; }
+    .brand-mark {
+      display: grid; width: 42px; height: 42px; place-items: center; border: 1px solid rgba(102,225,223,.27);
+      border-radius: 13px; color: var(--cyan); background: rgba(102,225,223,.08);
+    }
+    .brand-mark svg { width: 23px; height: 23px; }
+    .brand-name { margin: 0; font-size: 16px; font-weight: 720; letter-spacing: .035em; }
+    .brand-sub { margin: 4px 0 0; color: var(--muted); font-size: 11px; letter-spacing: .13em; text-transform: uppercase; }
+    .top-actions { display: flex; align-items: center; gap: 9px; }
+    .clock { min-width: 188px; padding-right: 14px; text-align: right; }
+    .clock-label { display: block; margin-bottom: 3px; color: var(--muted); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
+    .clock-value { font-size: 13px; font-variant-numeric: tabular-nums; }
+    .icon-button, .play-button {
+      display: inline-flex; min-height: 38px; align-items: center; justify-content: center; gap: 8px;
+      border: 1px solid var(--line); border-radius: 9px; background: rgba(255,255,255,.035); cursor: pointer;
+      transition: background .18s ease, border-color .18s ease, transform .18s ease;
+    }
+    .icon-button { width: 39px; color: #bdcbe0; }
+    .play-button { padding: 0 15px; border-color: rgba(102,225,223,.3); color: var(--cyan); background: rgba(102,225,223,.09); font-size: 12px; font-weight: 650; }
+    .icon-button:hover, .play-button:hover { border-color: rgba(102,225,223,.55); background: rgba(102,225,223,.14); }
+    button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+    .icon-button svg, .play-button svg { width: 15px; height: 15px; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 306px; gap: 17px; }
+    .panel { overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: linear-gradient(145deg, rgba(18,31,49,.97), rgba(13,24,39,.97)); }
+    .map-panel { min-width: 0; }
+    .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px 15px; }
+    .heading-title { margin: 0; font-size: 13px; font-weight: 650; }
+    .heading-caption { margin: 4px 0 0; color: var(--muted); font-size: 11px; }
+    .live-pill { display: flex; align-items: center; gap: 7px; padding: 6px 9px; border: 1px solid rgba(131,226,177,.18); border-radius: 20px; color: var(--green); background: rgba(131,226,177,.07); font-size: 10px; }
+    .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px rgba(131,226,177,.7); }
+    .map-wrap { position: relative; margin: 0 12px; overflow: hidden; border: 1px solid rgba(155,184,219,.08); border-radius: 10px; background: radial-gradient(ellipse at 43% 47%, #10223a 0%, #0b1728 55%, #0a1423 100%); }
+    #orbit-map { display: block; width: 100%; min-height: 340px; aspect-ratio: 1.72; touch-action: none; }
+    .map-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 20px 15px; color: var(--muted); font-size: 10px; }
+    .legend { display: flex; flex-wrap: wrap; gap: 17px; }
+    .legend-item { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+    .legend-line { width: 18px; height: 0; border-top: 2px solid var(--cyan); }
+    .legend-line.dim { border-color: #425a75; border-top-style: dashed; }
+    .legend-mark { width: 8px; height: 8px; border: 1px solid #fff; border-radius: 50%; background: var(--amber); }
+    .map-hint { text-align: right; }
+    .side-column { display: flex; flex-direction: column; gap: 15px; }
+    .controls { padding: 18px; }
+    .section-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 19px; }
+    .section-heading h2 { margin: 0; font-size: 13px; font-weight: 650; }
+    .reset-link { padding: 3px 0 3px 8px; border: 0; color: var(--muted); background: none; cursor: pointer; font-size: 10px; }
+    .reset-link:hover { color: var(--cyan); }
+    .control { margin: 0 0 19px; }
+    .control:last-of-type { margin-bottom: 0; }
+    .control-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .control-label { color: #c7d3e3; font-size: 11px; }
+    .control-value { color: var(--cyan); font-size: 11px; font-variant-numeric: tabular-nums; }
+    input[type="range"] { display: block; width: 100%; height: 4px; margin: 0; border-radius: 5px; accent-color: var(--cyan); cursor: pointer; }
+    .range-ends { display: flex; justify-content: space-between; margin-top: 7px; color: #60728a; font-size: 9px; }
+    .terminal-readout { display: flex; align-items: center; justify-content: space-between; padding: 10px 11px; border: 1px solid var(--line); border-radius: 8px; background: rgba(255,255,255,.025); }
+    .terminal-readout span:first-child { color: var(--muted); font-size: 10px; }
+    .terminal-readout span:last-child { color: #dce8f6; font-size: 10px; font-variant-numeric: tabular-nums; }
+    .subsection-label { margin: 17px 0 9px; color: var(--muted); font-size: 10px; }
+    .fault-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .small-button {
+      min-height: 34px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px;
+      color: #c7d3e3; background: rgba(255,255,255,.035); cursor: pointer; font-size: 9px; line-height: 1.35;
+      transition: background .18s ease, border-color .18s ease;
+    }
+    .small-button:hover:not(:disabled) { border-color: rgba(255,135,144,.4); background: rgba(255,135,144,.09); }
+    .small-button:disabled { cursor: not-allowed; opacity: .42; }
+    .telemetry { padding: 17px 18px 15px; }
+    .telemetry .section-heading { margin-bottom: 13px; }
+    .status-tag { color: var(--green); font-size: 10px; }
+    .status-tag.offline { color: var(--red); }
+    .metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .metric { min-height: 74px; padding: 11px; border: 1px solid var(--line); border-radius: 9px; background: rgba(255,255,255,.025); }
+    .metric-label { color: var(--muted); font-size: 11px; }
+    .metric-value { display: flex; align-items: baseline; gap: 4px; margin-top: 9px; font-size: 22px; font-weight: 660; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+    .metric-unit { color: #93a6be; font-size: 11px; font-weight: 450; letter-spacing: 0; }
+    .route-card { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 9px; padding: 10px 11px; border-radius: 8px; background: rgba(122,167,255,.07); }
+    .route-card span:first-child { color: var(--muted); font-size: 10px; }
+    .route-card span:last-child { color: #cbdaf0; font-size: 10px; font-variant-numeric: tabular-nums; }
+    .evidence-card { margin-top: 13px; padding-top: 12px; border-top: 1px solid var(--line); }
+    .evidence-heading { margin-bottom: 12px; color: #c7d3e3; font-size: 19px; font-weight: 600; }
+    .evidence-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 10px; padding: 7px 0; color: var(--muted); font-size: 15px; }
+    .evidence-row output { margin-left: auto; color: #d9e6f5; font-size: 16px; font-variant-numeric: tabular-nums; text-align: right; }
+    .evidence-caption { margin: 8px 0 0; color: #879bb3; font-size: 12px; line-height: 1.55; }
+    .bottom-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(310px, .8fr); gap: 17px; margin-top: 17px; }
+    .timeline-panel, .events-panel { padding: 17px 19px 16px; }
+    .timeline-panel .section-heading, .events-panel .section-heading { margin-bottom: 15px; }
+    .timeline-panel .section-heading h2, .events-panel .section-heading h2 { font-size: 20px; }
+    .timeline-panel .section-heading .heading-caption, .events-panel .section-heading .heading-caption { font-size: 13px; }
+    .timeline-times { display: flex; justify-content: space-between; margin-bottom: 8px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+    .timeline-track { position: relative; height: 29px; margin: 0 3px; }
+    .timeline-base { position: absolute; top: 11px; right: 0; left: 0; height: 3px; border-radius: 3px; background: #26374c; }
+    .timeline-progress { position: absolute; top: 11px; left: 0; width: 0; height: 3px; border-radius: 3px; background: linear-gradient(90deg, #66e1df, #7aa7ff); }
+    .timeline-range { position: absolute; inset: 0; width: 100%; height: 29px; margin: 0; opacity: 0; cursor: pointer; }
+    .timeline-thumb { position: absolute; top: 5px; left: 0; width: 14px; height: 14px; border: 3px solid #101b2b; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 0 1px var(--cyan); pointer-events: none; transform: translateX(-50%); }
+    .timeline-markers { position: absolute; inset: 0; pointer-events: none; }
+    .timeline-marker { position: absolute; top: 6px; width: 10px; height: 10px; border: 1px solid #101b2b; border-radius: 50%; background: var(--amber); transform: translateX(-50%); }
+    .timeline-marker.handover { background: var(--blue); }
+    .timeline-note { display: flex; align-items: center; gap: 8px; margin-top: 7px; color: #b1c0d2; font-size: 14px; }
+    .note-dash { width: 15px; border-top: 1px dashed var(--amber); }
+    .events-list { display: flex; flex-direction: column; gap: 12px; max-height: 200px; overflow: auto; }
+    .event { display: grid; grid-template-columns: 60px 100px minmax(0,1fr); align-items: start; gap: 9px; color: #d3deeb; font-size: 14px; }
+    .event-time { color: #71849c; font-variant-numeric: tabular-nums; }
+    .event-type { color: var(--blue); font-size: 12px; font-weight: 700; letter-spacing: .02em; }
+    .event-type.link-drop { color: var(--red); }
+    .event-type.link-recover { color: var(--green); }
+    .event-description { color: #c5d2e2; line-height: 1.5; }
+    .event-reason { display: block; margin-top: 4px; color: #9aacc1; font-size: 12px; }
+    .export-actions { display: flex; gap: 7px; margin-top: 12px; }
+    .export-button { min-height: 34px; padding: 6px 11px; border: 1px solid var(--line); border-radius: 7px; color: #b2c1d4; background: rgba(255,255,255,.025); cursor: pointer; font-size: 12px; }
+    .export-button:hover { border-color: rgba(102,225,223,.35); color: var(--cyan); }
+    .empty-events { padding: 8px 0; color: #9aacc1; font-size: 13px; }
+    .footer-note { margin-top: 15px; color: #596b81; text-align: center; font-size: 9px; }
+
+    @media (max-width: 1050px) {
+      .app { padding: 21px; }
+      .layout { grid-template-columns: minmax(0, 1fr) 270px; gap: 13px; }
+      .bottom-grid { gap: 13px; }
+    }
+    @media (max-width: 780px) {
+      .layout { grid-template-columns: 1fr; }
+      .side-column { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
+      .bottom-grid { grid-template-columns: 1fr; }
+      #orbit-map { min-height: 300px; }
+    }
+    @media (max-width: 540px) {
+      .app { padding: 16px 12px 24px; }
+      .topbar { align-items: flex-start; margin-bottom: 17px; }
+      .brand-mark { width: 37px; height: 37px; }
+      .brand-name { font-size: 14px; }
+      .brand-sub { font-size: 9px; }
+      .clock { display: none; }
+      .top-actions { gap: 6px; }
+      .play-button { min-height: 36px; padding: 0 10px; }
+      .icon-button { width: 36px; min-height: 36px; }
+      .side-column { grid-template-columns: 1fr; }
+      .panel-heading { padding: 15px 14px 12px; }
+      .map-wrap { margin: 0 7px; }
+      #orbit-map { min-height: 245px; }
+      .map-footer { align-items: flex-start; padding: 11px 13px 13px; }
+      .legend { gap: 9px; }
+      .map-hint { max-width: 100px; }
+      .timeline-panel, .events-panel { padding: 15px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M4 17.5 9 12m0 0 3-3m-3 3 6 6m-6-6-6-6m10-2 5 5-4 4-5-5 4-4Z" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="m14 4 2-2 6 6-2 2M4 16l-2 2 4 4 2-2" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+        </div>
+        <div>
+          <p class="brand-name">ORBIT RELAY</p>
+          <p class="brand-sub">LEO Network Simulator</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <div class="clock">
+          <span class="clock-label">Simulation time · UTC+8</span>
+          <span class="clock-value" id="clock-value">2026-12-29 14:00:00</span>
+        </div>
+        <button class="icon-button" id="step-button" type="button" aria-label="前進一分鐘" title="前進一分鐘">
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 3.5v9l7-4.5-7-4.5Z" fill="currentColor"/><path d="M12 3.5v9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </button>
+        <button class="play-button" id="play-button" type="button">
+          <svg id="play-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m5 3.2 7.5 4.8L5 12.8V3.2Z" fill="currentColor"/></svg>
+          <span id="play-label">開始模擬</span>
+        </button>
+      </div>
+    </header>
+
+    <section class="layout" aria-label="衛星路由模擬">
+      <section class="panel map-panel" aria-labelledby="map-title">
+        <div class="panel-heading">
+          <div>
+            <h1 class="heading-title" id="map-title">即時軌道拓撲</h1>
+            <p class="heading-caption">20 顆低軌衛星 · 2 個地面閘道 · 簡化二維投影</p>
+          </div>
+          <div class="live-pill"><span class="live-dot"></span><span id="live-label">系統就緒</span></div>
+        </div>
+        <div class="map-wrap">
+          <svg id="orbit-map" viewBox="0 0 900 520" role="img" aria-label="可拖曳地面終端的衛星軌道拓撲圖">
+            <defs>
+              <radialGradient id="earth-fill" cx="38%" cy="32%">
+                <stop offset="0%" stop-color="#21436a"/>
+                <stop offset="70%" stop-color="#173354"/>
+                <stop offset="100%" stop-color="#102641"/>
+              </radialGradient>
+              <clipPath id="earth-clip"><circle cx="385" cy="260" r="91"/></clipPath>
+              <filter id="earth-glow" x="-60%" y="-60%" width="220%" height="220%">
+                <feGaussianBlur stdDeviation="14"/>
+              </filter>
+              <filter id="sat-glow" x="-150%" y="-150%" width="400%" height="400%">
+                <feGaussianBlur stdDeviation="5"/>
+              </filter>
+            </defs>
+            <g id="background-stars" aria-hidden="true"></g>
+            <g id="orbit-tracks" aria-hidden="true"></g>
+            <circle cx="385" cy="260" r="111" fill="#3189bb" opacity=".055" filter="url(#earth-glow)"/>
+            <circle cx="385" cy="260" r="91" fill="url(#earth-fill)" stroke="#5386ab" stroke-opacity=".55" stroke-width="1.2"/>
+            <g clip-path="url(#earth-clip)" opacity=".4" aria-hidden="true">
+              <ellipse cx="385" cy="260" rx="40" ry="91" fill="none" stroke="#6894b7" stroke-width=".8"/>
+              <ellipse cx="385" cy="260" rx="72" ry="91" fill="none" stroke="#6894b7" stroke-width=".65"/>
+              <ellipse cx="385" cy="260" rx="91" ry="32" fill="none" stroke="#6894b7" stroke-width=".7"/>
+              <ellipse cx="385" cy="260" rx="91" ry="61" fill="none" stroke="#6894b7" stroke-width=".65"/>
+              <path d="M308 225 326 216l9 3 5-7 9 2 2 8 14 5-2 8-12 3-7 12-10-2-4-8-15-4-5-7Zm67 52 9-8 11 3 5 10-5 9-12-2-7-5Zm42-81 11-7 15 4 3 8-9 7-15-2Zm23 34 14-5 11 6-3 12-13 6-11-7Z" fill="#4e81a2" opacity=".42"/>
+            </g>
+            <text x="385" y="267" fill="#b5d9ed" opacity=".7" text-anchor="middle" font-size="9" letter-spacing="2">EARTH</text>
+            <g id="gateway-layer"></g>
+            <g id="isl-layer"></g>
+            <g id="route-layer"></g>
+            <g id="satellite-layer"></g>
+            <g id="ground-layer"></g>
+            <text x="40" y="45" fill="#647c98" font-size="9" letter-spacing="1.6">POLAR ORBITAL VIEW</text>
+            <text x="40" y="61" fill="#536982" font-size="8">NOT TO SCALE</text>
+            <g transform="translate(830 46)" opacity=".55" aria-hidden="true">
+              <circle r="15" fill="none" stroke="#526a85" stroke-width=".8"/>
+              <path d="M0 10V-10m0-1-3 5m3-5 3 5" fill="none" stroke="#9db3ca" stroke-width="1"/>
+              <text y="-19" text-anchor="middle" fill="#9db3ca" font-size="7">N</text>
+            </g>
+          </svg>
+        </div>
+        <div class="map-footer">
+          <div class="legend" aria-label="圖例">
+            <span class="legend-item"><i class="legend-line"></i>目前路由</span>
+            <span class="legend-item"><i class="legend-line dim"></i>星間鏈路</span>
+            <span class="legend-item"><i class="legend-mark"></i>地面終端</span>
+          </div>
+          <span class="map-hint">拖曳地面終端以改變位置</span>
+        </div>
+      </section>
+
+      <aside class="side-column">
+        <section class="panel controls" aria-labelledby="control-title">
+          <div class="section-heading">
+            <h2 id="control-title">模擬參數</h2>
+            <button class="reset-link" id="reset-button" type="button">重設模擬</button>
+          </div>
+          <div class="control">
+            <div class="control-head"><label class="control-label" for="elevation-range">最低仰角門檻</label><output class="control-value" id="elevation-value">15°</output></div>
+            <input id="elevation-range" type="range" min="5" max="85" step="1" value="15" aria-label="最低仰角門檻">
+            <div class="range-ends"><span>5°</span><span>85°</span></div>
+          </div>
+          <div class="control">
+            <div class="control-head"><label class="control-label" for="speed-range">模擬步長</label><output class="control-value" id="speed-value">每格前進 6 分鐘</output></div>
+            <input id="speed-range" type="range" min="1" max="40" step="1" value="6" aria-label="每格模擬分鐘數">
+            <div class="range-ends"><span>1 分鐘 / 格</span><span>40 分鐘 / 格</span></div>
+          </div>
+          <div class="terminal-readout"><span>終端位置</span><span id="terminal-location">北太平洋 · 35°N 140°E</span></div>
+          <p class="subsection-label">故障注入</p>
+          <div class="fault-actions">
+            <button class="small-button" id="satellite-fault-button" type="button">讓目前衛星離線 30 分鐘</button>
+            <button class="small-button" id="gateway-fault-button" type="button">關閉 1 個閘道</button>
+          </div>
+          <p class="evidence-caption">衛星故障的 30 分鐘依模擬時間計算；按「前進」或播放後恢復。</p>
+        </section>
+
+        <section class="panel telemetry" aria-labelledby="telemetry-title">
+          <div class="section-heading">
+            <h2 id="telemetry-title">鏈路遙測</h2>
+            <span class="status-tag" id="connection-status">● 已連線</span>
+          </div>
+          <div class="metric-grid">
+            <div class="metric"><div class="metric-label">端到端延遲</div><div class="metric-value"><span id="latency-value">—</span><span class="metric-unit">ms</span></div></div>
+            <div class="metric"><div class="metric-label">可見衛星</div><div class="metric-value"><span id="visible-value">—</span><span class="metric-unit">/ 20</span></div></div>
+            <div class="metric"><div class="metric-label">目前服務衛星</div><div class="metric-value" style="font-size:16px"><span id="satellite-value">—</span></div></div>
+            <div class="metric"><div class="metric-label">累計交遞</div><div class="metric-value"><span id="handover-value">0</span><span class="metric-unit">次</span></div></div>
+          </div>
+          <div class="route-card"><span>最佳路徑</span><span id="route-value">等待鏈路</span></div>
+          <div class="evidence-card" aria-label="資料結構證據">
+            <div class="evidence-heading">資料結構證據</div>
+            <div class="evidence-row"><span>候選衛星（仰角＋路由）</span><output id="candidate-value">—</output></div>
+            <div class="evidence-row"><span>連通分量 / 孤島</span><output id="components-value">—</output></div>
+            <div class="evidence-row"><span>路由耗時 / 交遞懲罰</span><output><span id="routing-time-value">—</span> / <span id="handover-penalty-value">35</span> ms</output></div>
+            <p class="evidence-caption">Union-Find 統計連通分量；路由必須由地面終端接入衛星，再經 ISL（星間距 &lt; 151）抵達閘道。沒有閘道路徑即斷線，不允許地面直連。</p>
+          </div>
+        </section>
+      </aside>
+    </section>
+
+    <section class="bottom-grid">
+      <section class="panel timeline-panel" aria-labelledby="timeline-title">
+        <div class="section-heading">
+          <h2 id="timeline-title">模擬時間軸</h2>
+          <span class="heading-caption" id="timeline-window">過去 60 分鐘</span>
+        </div>
+        <div class="timeline-times"><span id="timeline-start">13:00</span><span id="timeline-now">14:00</span></div>
+        <div class="timeline-track">
+          <div class="timeline-base"></div><div class="timeline-progress" id="timeline-progress"></div>
+          <div class="timeline-markers" id="timeline-markers"></div><div class="timeline-thumb" id="timeline-thumb"></div>
+          <input id="timeline-range" class="timeline-range" type="range" min="0" max="60" step="1" value="60" aria-label="回看過去 60 分鐘的模擬">
+        </div>
+        <div class="timeline-note"><i class="note-dash"></i><span>交遞事件</span><span id="timeline-hint">拖曳時間軸回看事件</span></div>
+      </section>
+      <section class="panel events-panel" aria-labelledby="events-title">
+        <div class="section-heading">
+          <h2 id="events-title">事件紀錄</h2>
+          <span class="heading-caption" id="event-count">0 個事件</span>
+        </div>
+        <div class="events-list" id="events-list" aria-live="polite"><div class="empty-events">開始模擬後，交遞與鏈路事件會顯示於此。</div></div>
+        <div class="export-actions">
+          <button class="export-button" id="export-json-button" type="button">匯出情境 JSON</button>
+          <button class="export-button" id="export-csv-button" type="button">匯出事件 CSV</button>
+        </div>
+      </section>
+    </section>
+    <p class="footer-note">示意模擬 · 軌道、仰角與延遲為簡化模型，非實際衛星星曆或服務預測</p>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const svgNS = "http://www.w3.org/2000/svg";
+      const center = { x: 385, y: 260 };
+      const earthRadius = 91;
+      const epoch = new Date(2026, 11, 29, 14, 0, 0);
+      const ringRadii = [178, 239];
+      const satellites = Array.from({ length: 20 }, (_, index) => {
+        const ring = index < 10 ? 0 : 1;
+        const position = index % 10;
+        return {
+          id: `SAT-${String(index + 1).padStart(2, "0")}`,
+          ring,
+          angle: position * Math.PI * 2 / 10 + (ring ? .22 : 0),
+          direction: ring ? -1 : 1,
+          radius: ringRadii[ring],
+          x: 0,
+          y: 0,
+          elevation: -90
+        };
+      });
+      const gateways = [
+        { id: "東京閘道", angle: -.55 },
+        { id: "夏威夷閘道", angle: 2.55 }
+      ];
+      const handoverPenaltyMs = 35;
+      const state = {
+        seconds: 0,
+        running: false,
+        speed: 6,
+        minElevation: 15,
+        terminalAngle: 2.44,
+        selectedId: null,
+        gatewayId: null,
+        linkUp: null,
+        handovers: 0,
+        events: [],
+        history: [],
+        offlineUntil: new Map(),
+        closedGatewayId: null,
+        actionReason: "ORBITAL_MOTION",
+        dragging: false,
+        viewingHistory: false
+      };
+
+      const $ = (id) => document.getElementById(id);
+      const map = $("orbit-map");
+      const satelliteLayer = $("satellite-layer");
+      const islLayer = $("isl-layer");
+      const routeLayer = $("route-layer");
+      const gatewayLayer = $("gateway-layer");
+      const groundLayer = $("ground-layer");
+      const eventList = $("events-list");
+      const lineByPair = new Map();
+      const satElements = new Map();
+      const starLayer = $("background-stars");
+
+      function svgElement(tag, attrs = {}) {
+        const element = document.createElementNS(svgNS, tag);
+        for (const [name, value] of Object.entries(attrs)) element.setAttribute(name, String(value));
+        return element;
+      }
+
+      function addStars() {
+        let seed = 731;
+        const random = () => {
+          seed = (seed * 16807) % 2147483647;
+          return (seed - 1) / 2147483646;
+        };
+        for (let index = 0; index < 82; index += 1) {
+          const x = 18 + random() * 864;
+          const y = 18 + random() * 484;
+          if (Math.hypot(x - center.x, y - center.y) < 115) continue;
+          starLayer.append(svgElement("circle", {
+            cx: x, cy: y, r: random() > .88 ? 1.35 : .75,
+            fill: "#9db5ce", opacity: (.16 + random() * .44).toFixed(2)
+          }));
+        }
+      }
+
+      function createMap() {
+        const tracks = $("orbit-tracks");
+        for (const radius of ringRadii) {
+          tracks.append(svgElement("circle", {
+            cx: center.x, cy: center.y, r: radius, fill: "none",
+            stroke: "#58718f", "stroke-width": ".8", "stroke-dasharray": "2 7", opacity: ".38"
+          }));
+        }
+        gateways.forEach((gateway, index) => {
+          gateway.element = svgElement("g");
+          gateway.element.append(
+            svgElement("circle", { r: 9, fill: "#83e2b1", opacity: ".1" }),
+            svgElement("path", { d: "M-5 2 0-5 5 2v6h-10Z", fill: "#193d3a", stroke: "#83e2b1", "stroke-width": "1" }),
+            svgElement("path", { d: "M-2 8V3h4v5", fill: "none", stroke: "#83e2b1", "stroke-width": ".8" }),
+            svgElement("text", { x: 0, y: index ? 24 : -13, "text-anchor": "middle", fill: "#91bea9", "font-size": "8" }),
+            svgElement("path", { d: "M-8-8 8 8M8-8-8 8", stroke: "#ff8790", "stroke-width": "2", opacity: "0" })
+          );
+          gateway.element.children[3].textContent = gateway.id;
+          gatewayLayer.append(gateway.element);
+        });
+
+        for (let first = 0; first < satellites.length; first += 1) {
+          for (let second = first + 1; second < satellites.length; second += 1) {
+            const key = `${first}-${second}`;
+            const line = svgElement("line", {
+              stroke: "#7087a1", "stroke-width": "1", "stroke-dasharray": "3 5", opacity: ".2"
+            });
+            lineByPair.set(key, line);
+            islLayer.append(line);
+          }
+        }
+
+        satellites.forEach((satellite) => {
+          const group = svgElement("g", { "aria-hidden": "true" });
+          const glow = svgElement("circle", { r: 13, fill: "#66e1df", opacity: "0", filter: "url(#sat-glow)" });
+          const core = svgElement("circle", { r: 4.2, fill: "#8799ad", stroke: "#cfdeec", "stroke-width": ".8" });
+          const solar = svgElement("path", { d: "M-12-2h5v4h-5zm14 0h5v4H2zM-7 0H7", fill: "#496783", stroke: "#9fc5db", "stroke-width": ".7" });
+          const label = svgElement("text", { x: 0, y: -13, "text-anchor": "middle", fill: "#879bb3", "font-size": "8", "font-family": "inherit" });
+          label.textContent = satellite.id;
+          group.append(glow, solar, core, label);
+          satelliteLayer.append(group);
+          satellite.group = group;
+          satellite.glow = glow;
+          satellite.core = core;
+          satellite.label = label;
+          satElements.set(satellite.id, group);
+        });
+      }
+
+      function terminalPosition(angle = state.terminalAngle) {
+        return {
+          x: center.x + Math.cos(angle) * (earthRadius - 10),
+          y: center.y + Math.sin(angle) * (earthRadius - 10)
+        };
+      }
+
+      function createGroundTerminal() {
+        const group = svgElement("g", {
+          tabindex: "0", role: "slider", "aria-label": "可拖曳地面終端位置",
+          "aria-valuemin": "0", "aria-valuemax": "359", cursor: "grab"
+        });
+        group.append(
+          svgElement("circle", { r: 17, fill: "#ffd17a", opacity: ".12" }),
+          svgElement("circle", { r: 7.5, fill: "#ffd17a", stroke: "#fff1cc", "stroke-width": "1.2" }),
+          svgElement("path", { d: "M-3.3 0h6.6M0-3.3v6.6", stroke: "#573e19", "stroke-width": "1" }),
+          svgElement("text", { x: 0, y: 24, "text-anchor": "middle", fill: "#f6d89c", "font-size": "9", "font-weight": "600" })
+        );
+        group.lastChild.textContent = "地面終端";
+        groundLayer.append(group);
+        state.terminalElement = group;
+        group.addEventListener("pointerdown", (event) => {
+          if (event.button !== 0) return;
+          state.dragging = true;
+          group.setPointerCapture(event.pointerId);
+          group.style.cursor = "grabbing";
+          event.preventDefault();
+        });
+        group.addEventListener("pointermove", (event) => {
+          if (!state.dragging) return;
+          const point = map.createSVGPoint();
+          point.x = event.clientX;
+          point.y = event.clientY;
+          const position = point.matrixTransform(map.getScreenCTM().inverse());
+          const angle = Math.atan2(position.y - center.y, position.x - center.x);
+          state.terminalAngle = angle;
+          state.actionReason = "TERMINAL_MOVED";
+          state.viewingHistory = false;
+          updateSimulation(true);
+        });
+        const release = () => {
+          state.dragging = false;
+          group.style.cursor = "grab";
+        };
+        group.addEventListener("pointerup", release);
+        group.addEventListener("pointercancel", release);
+        group.addEventListener("keydown", (event) => {
+          const movement = event.shiftKey ? .12 : .035;
+          if (event.key === "ArrowLeft" || event.key === "ArrowDown") state.terminalAngle -= movement;
+          else if (event.key === "ArrowRight" || event.key === "ArrowUp") state.terminalAngle += movement;
+          else return;
+          state.actionReason = "TERMINAL_MOVED";
+          state.viewingHistory = false;
+          updateSimulation(true);
+          event.preventDefault();
+        });
+      }
+
+      function elevationFor(satellite, terminal) {
+        const dx = satellite.x - terminal.x;
+        const dy = satellite.y - terminal.y;
+        const distance = Math.hypot(dx, dy);
+        const normalX = (terminal.x - center.x) / (earthRadius - 10);
+        const normalY = (terminal.y - center.y) / (earthRadius - 10);
+        const sineElevation = (dx * normalX + dy * normalY) / distance;
+        return Math.asin(Math.max(-1, Math.min(1, sineElevation))) * 180 / Math.PI;
+      }
+
+      function computeSnapshot(options = {}) {
+        const startedAt = performance.now();
+        const minElevation = options.minElevation === undefined ? state.minElevation : options.minElevation;
+        const terminalAngle = options.terminalAngle === undefined ? state.terminalAngle : options.terminalAngle;
+        const closedGatewayId = options.closedGatewayId === undefined ? state.closedGatewayId : options.closedGatewayId;
+        const selectedId = options.selectedId === undefined ? state.selectedId : options.selectedId;
+        const angleOffsetSeconds = options.angleOffsetSeconds || 0;
+        const disabledIds = options.disabledIds || new Set(
+          [...state.offlineUntil].filter(([, until]) => until > state.seconds).map(([id]) => id)
+        );
+        const terminal = terminalPosition(terminalAngle);
+
+        satellites.forEach((satellite) => {
+          const angle = (satellite.angle + satellite.direction * .000013 * angleOffsetSeconds + Math.PI * 2) % (Math.PI * 2);
+          satellite.x = center.x + satellite.radius * Math.cos(angle);
+          satellite.y = center.y + satellite.radius * Math.sin(angle);
+          satellite.elevation = elevationFor(satellite, terminal);
+        });
+
+        const alive = satellites.filter((satellite) => !disabledIds.has(satellite.id));
+        const parent = new Map(alive.map((satellite) => [satellite.id, satellite.id]));
+        const rank = new Map(alive.map((satellite) => [satellite.id, 0]));
+        const adjacency = new Map(alive.map((satellite) => [satellite.id, []]));
+        const edges = [];
+        const find = (id) => {
+          let root = id;
+          while (parent.get(root) !== root) root = parent.get(root);
+          while (parent.get(id) !== id) {
+            const next = parent.get(id);
+            parent.set(id, root);
+            id = next;
+          }
+          return root;
+        };
+        const union = (first, second) => {
+          let firstRoot = find(first);
+          let secondRoot = find(second);
+          if (firstRoot === secondRoot) return;
+          if (rank.get(firstRoot) < rank.get(secondRoot)) [firstRoot, secondRoot] = [secondRoot, firstRoot];
+          parent.set(secondRoot, firstRoot);
+          if (rank.get(firstRoot) === rank.get(secondRoot)) rank.set(firstRoot, rank.get(firstRoot) + 1);
+        };
+
+        for (let first = 0; first < alive.length; first += 1) {
+          for (let second = first + 1; second < alive.length; second += 1) {
+            const a = alive[first];
+            const b = alive[second];
+            const distance = Math.hypot(a.x - b.x, a.y - b.y);
+            if (distance >= 151) continue;
+            const edge = { first: a.id, second: b.id, distance };
+            edges.push(edge);
+            adjacency.get(a.id).push({ id: b.id, distance });
+            adjacency.get(b.id).push({ id: a.id, distance });
+            union(a.id, b.id);
+          }
+        }
+        const components = new Set(alive.map((satellite) => find(satellite.id))).size;
+        const isolated = alive.filter((satellite) => adjacency.get(satellite.id).length === 0).length;
+
+        const gatewaySeeds = [];
+        gateways.forEach((gateway) => {
+          if (gateway.id === closedGatewayId) return;
+          const gatewayPosition = {
+            x: center.x + (earthRadius - 10) * Math.cos(gateway.angle),
+            y: center.y + (earthRadius - 10) * Math.sin(gateway.angle)
+          };
+          alive.forEach((satellite) => {
+            const distance = Math.hypot(satellite.x - gatewayPosition.x, satellite.y - gatewayPosition.y);
+            if (distance < 166) gatewaySeeds.push({ satellite, gateway, distance });
+          });
+        });
+
+        const distanceToGateway = new Map();
+        const nextHop = new Map();
+        const gatewayForPath = new Map();
+        const unvisited = new Set(alive.map((satellite) => satellite.id));
+        gatewaySeeds.forEach(({ satellite, gateway, distance }) => {
+          const cost = distance * .045;
+          if (cost < (distanceToGateway.get(satellite.id) ?? Infinity)) {
+            distanceToGateway.set(satellite.id, cost);
+            nextHop.set(satellite.id, null);
+            gatewayForPath.set(satellite.id, gateway);
+          }
+        });
+        while (unvisited.size) {
+          let currentId = null;
+          let currentCost = Infinity;
+          for (const id of unvisited) {
+            const cost = distanceToGateway.get(id) ?? Infinity;
+            if (cost < currentCost) {
+              currentCost = cost;
+              currentId = id;
+            }
+          }
+          if (currentId === null) break;
+          unvisited.delete(currentId);
+          for (const edge of adjacency.get(currentId)) {
+            if (!unvisited.has(edge.id)) continue;
+            const candidateCost = currentCost + 12 + edge.distance * .035;
+            if (candidateCost < (distanceToGateway.get(edge.id) ?? Infinity)) {
+              distanceToGateway.set(edge.id, candidateCost);
+              nextHop.set(edge.id, currentId);
+              gatewayForPath.set(edge.id, gatewayForPath.get(currentId));
+            }
+          }
+        }
+
+        const visible = satellites.filter((satellite) => satellite.elevation >= minElevation);
+        const candidates = visible.filter((satellite) => distanceToGateway.has(satellite.id));
+        const candidateRoutes = candidates.map((satellite) => {
+          const accessLatency = 18 + (90 - Math.max(0, satellite.elevation)) * .2;
+          const networkLatency = distanceToGateway.get(satellite.id);
+          const handoverPenalty = selectedId && selectedId !== satellite.id ? handoverPenaltyMs : 0;
+          const pathSatellites = [satellite.id];
+          let next = nextHop.get(satellite.id);
+          while (next && pathSatellites.length <= satellites.length) {
+            pathSatellites.push(next);
+            next = nextHop.get(next);
+          }
+          return {
+            satellite,
+            gateway: gatewayForPath.get(satellite.id),
+            pathSatellites,
+            accessLatency,
+            networkLatency,
+            handoverPenalty,
+            score: accessLatency + networkLatency + handoverPenalty
+          };
+        });
+        candidateRoutes.sort((first, second) => first.score - second.score);
+        const bestRoute = candidateRoutes[0] || null;
+        const current = bestRoute ? bestRoute.satellite : null;
+        const pathSatellites = bestRoute ? bestRoute.pathSatellites : [];
+        const pathEdges = pathSatellites.slice(1).map((id, index) => [pathSatellites[index], id]);
+        const latency = bestRoute
+          ? Math.round(bestRoute.accessLatency + bestRoute.networkLatency + 4 * Math.sin((state.seconds + angleOffsetSeconds) / 170 + current.radius))
+          : null;
+        const routingTimeMs = Math.max(.01, performance.now() - startedAt);
+        return {
+          visible, candidates, current, gateway: bestRoute ? bestRoute.gateway : null,
+          latency, edges, pathSatellites, pathEdges, components, isolated, routingTimeMs,
+          handoverPenaltyMs, disabledIds
+        };
+      }
+
+      function calculateSnapshot() {
+        const previous = state.selectedId;
+        const previousGatewayId = state.gatewayId;
+        const previousLinkUp = state.linkUp;
+        const snapshot = computeSnapshot();
+        const selectedId = snapshot.current ? snapshot.current.id : null;
+        const gatewayId = snapshot.gateway ? snapshot.gateway.id : null;
+        const linkUp = selectedId !== null;
+
+        if (!state.viewingHistory) {
+          if (previous && selectedId && previous !== selectedId) {
+            state.handovers += 1;
+            addEvent("HANDOVER", `${previous} → ${selectedId}`, selectedId, state.actionReason);
+          } else if (previous && selectedId && previous === selectedId && previousGatewayId && gatewayId && previousGatewayId !== gatewayId) {
+            addEvent("GATEWAY_SWITCH", `${previousGatewayId} → ${gatewayId}（${selectedId}）`, selectedId, state.actionReason);
+          } else if (previousLinkUp === true && !linkUp) {
+            addEvent("LINK_DROP", "所有可用衛星路由均失效", previous, state.actionReason);
+          } else if (previousLinkUp === false && linkUp) {
+            addEvent("LINK_RECOVER", `鏈路恢復，由 ${selectedId} 提供服務`, selectedId, state.actionReason);
+          }
+          if (previousLinkUp === null) state.linkUp = linkUp;
+          else state.linkUp = linkUp;
+          state.selectedId = selectedId;
+          state.gatewayId = gatewayId;
+        }
+        snapshot.current = selectedId ? satellites.find((satellite) => satellite.id === selectedId) : null;
+        snapshot.gateway = snapshot.gateway || null;
+        return snapshot;
+      }
+
+      function updateMap(snapshot) {
+        const terminal = terminalPosition();
+        const current = snapshot.current;
+        const activeGateway = current && snapshot.gateway;
+        const routePairs = new Set(snapshot.pathEdges.map(([first, second]) => [first, second].sort().join("|")));
+        const edgePairs = new Set(snapshot.edges.map((edge) => [edge.first, edge.second].sort().join("|")));
+
+        satellites.forEach((satellite) => {
+          satellite.group.setAttribute("transform", `translate(${satellite.x.toFixed(1)} ${satellite.y.toFixed(1)})`);
+          const visible = satellite.elevation >= state.minElevation;
+          const selected = satellite.id === state.selectedId;
+          const offline = snapshot.disabledIds.has(satellite.id);
+          satellite.core.setAttribute("fill", offline ? "#ff8790" : selected ? "#66e1df" : visible ? "#a8b7c8" : "#65768a");
+          satellite.core.setAttribute("r", selected ? "5" : offline ? "4.5" : "3.7");
+          satellite.glow.setAttribute("fill", offline ? "#ff8790" : "#66e1df");
+          satellite.glow.setAttribute("opacity", selected || offline ? ".62" : "0");
+          satellite.label.setAttribute("fill", offline ? "#ff9da4" : selected ? "#9df5ef" : visible ? "#a3b4c8" : "#586b83");
+          satellite.label.setAttribute("font-weight", selected ? "700" : "400");
+        });
+
+        satellites.forEach((first, firstIndex) => {
+          satellites.slice(firstIndex + 1).forEach((second, offset) => {
+            const secondIndex = firstIndex + offset + 1;
+            const routeEdge = routePairs.has([first.id, second.id].sort().join("|"));
+            const edge = edgePairs.has([first.id, second.id].sort().join("|"));
+            const link = lineByPair.get(`${firstIndex}-${secondIndex}`);
+            link.setAttribute("x1", first.x.toFixed(1));
+            link.setAttribute("y1", first.y.toFixed(1));
+            link.setAttribute("x2", second.x.toFixed(1));
+            link.setAttribute("y2", second.y.toFixed(1));
+            link.setAttribute("stroke", routeEdge ? "#66e1df" : "#7087a1");
+            link.setAttribute("stroke-width", routeEdge ? "1.7" : "1");
+            link.setAttribute("opacity", edge ? (routeEdge ? ".88" : ".3") : "0");
+          });
+        });
+
+        gateways.forEach((gateway) => {
+          const x = center.x + (earthRadius - 10) * Math.cos(gateway.angle);
+          const y = center.y + (earthRadius - 10) * Math.sin(gateway.angle);
+          gateway.element.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+          const closed = gateway.id === state.closedGatewayId;
+          const active = gateway === activeGateway;
+          gateway.element.setAttribute("opacity", closed ? ".32" : active ? "1" : ".62");
+          gateway.element.children[1].setAttribute("stroke", closed ? "#ff8790" : "#83e2b1");
+          gateway.element.children[3].setAttribute("fill", closed ? "#ff9da4" : "#91bea9");
+          gateway.element.children[4].setAttribute("opacity", closed ? "1" : "0");
+        });
+
+        routeLayer.replaceChildren();
+        if (current) {
+          routeLayer.append(svgElement("line", {
+            x1: terminal.x, y1: terminal.y, x2: current.x, y2: current.y,
+            stroke: "#66e1df", "stroke-width": "2", opacity: ".9"
+          }));
+          snapshot.pathEdges.forEach(([firstId, secondId]) => {
+            const first = satellites.find((satellite) => satellite.id === firstId);
+            const second = satellites.find((satellite) => satellite.id === secondId);
+            routeLayer.append(svgElement("line", {
+              x1: first.x, y1: first.y, x2: second.x, y2: second.y,
+              stroke: "#66e1df", "stroke-width": "1.7", opacity: ".94"
+            }));
+          });
+          const gatewayPosition = {
+            x: center.x + (earthRadius - 10) * Math.cos(activeGateway.angle),
+            y: center.y + (earthRadius - 10) * Math.sin(activeGateway.angle)
+          };
+          const gatewaySatellite = satellites.find((satellite) => satellite.id === snapshot.pathSatellites[snapshot.pathSatellites.length - 1]);
+          routeLayer.append(svgElement("line", {
+            x1: gatewaySatellite.x, y1: gatewaySatellite.y, x2: gatewayPosition.x, y2: gatewayPosition.y,
+            stroke: "#66e1df", "stroke-width": "1.5", "stroke-dasharray": "5 4", opacity: ".76"
+          }));
+        }
+        const position = terminalPosition();
+        state.terminalElement.setAttribute("transform", `translate(${position.x.toFixed(1)} ${position.y.toFixed(1)})`);
+        state.terminalElement.setAttribute("aria-valuenow", String(Math.round((state.terminalAngle * 180 / Math.PI + 360) % 360)));
+      }
+
+      function formatTime(seconds) {
+        const date = new Date(epoch.getTime() + seconds * 1000);
+        return date.toLocaleTimeString("zh-TW", { hour12: false, timeZone: "Asia/Taipei" });
+      }
+
+      function formatClock(seconds) {
+        const date = new Date(epoch.getTime() + seconds * 1000);
+        const parts = new Intl.DateTimeFormat("sv-SE", {
+          timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit",
+          hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
+        }).format(date);
+        return parts.replace(" ", " ");
+      }
+
+      function addEvent(type, message, satelliteId, reason = state.actionReason) {
+        state.events.unshift({ type, message, satelliteId, reason, seconds: state.seconds });
+        if (state.events.length > 30) state.events.length = 30;
+      }
+
+      const reasonLabels = {
+        ORBITAL_MOTION: "軌道移動造成覆蓋變化",
+        ELEVATION_THRESHOLD: "仰角門檻篩除鏈路",
+        TERMINAL_MOVED: "地面終端位置改變",
+        SATELLITE_FAILURE: "注入衛星離線故障",
+        SATELLITE_RECOVERED: "衛星 30 分鐘離線期結束",
+        GATEWAY_FAILURE: "地面閘道關閉",
+        GATEWAY_RECOVERED: "地面閘道重新開啟"
+      };
+
+      function renderEvents() {
+        $("event-count").textContent = `${state.events.length} 個事件`;
+        eventList.replaceChildren();
+        if (!state.events.length) {
+          const empty = document.createElement("div");
+          empty.className = "empty-events";
+          empty.textContent = "開始模擬後，交遞與鏈路事件會顯示於此。";
+          eventList.append(empty);
+          return;
+        }
+        state.events.slice(0, 6).forEach((event) => {
+          const row = document.createElement("div");
+          row.className = "event";
+          const time = document.createElement("span");
+          time.className = "event-time";
+          time.textContent = formatTime(event.seconds).slice(0, 5);
+          const type = document.createElement("strong");
+          type.className = `event-type${event.type === "LINK_DROP" ? " link-drop" : event.type === "LINK_RECOVER" ? " link-recover" : ""}`;
+          type.textContent = event.type;
+          const description = document.createElement("span");
+          description.className = "event-description";
+          description.textContent = event.message;
+          const reason = document.createElement("span");
+          reason.className = "event-reason";
+          reason.textContent = `原因：${event.reason} · ${reasonLabels[event.reason] || event.reason}`;
+          description.append(reason);
+          row.append(time, type, description);
+          eventList.append(row);
+        });
+      }
+
+      function renderTimeline() {
+        const range = $("timeline-range");
+        const progress = (Number(range.value) / Number(range.max)) * 100;
+        $("timeline-progress").style.width = `${progress}%`;
+        $("timeline-thumb").style.left = `${progress}%`;
+        $("timeline-now").textContent = formatTime(state.seconds).slice(0, 5);
+        $("timeline-start").textContent = formatTime(Math.max(0, state.seconds - 3600)).slice(0, 5);
+        $("timeline-markers").replaceChildren();
+        state.events.forEach((event) => {
+          const offset = state.seconds ? 100 * (1 - (state.seconds - event.seconds) / 3600) : 0;
+          if (offset < 0 || offset > 100) return;
+          const marker = document.createElement("i");
+          marker.className = `timeline-marker${event.type === "HANDOVER" ? " handover" : ""}`;
+          marker.style.left = `${offset}%`;
+          marker.title = `${formatTime(event.seconds)} · ${event.message}`;
+          $("timeline-markers").append(marker);
+        });
+      }
+
+      function updateTerminalReadout() {
+        const angle = ((state.terminalAngle * 180 / Math.PI + 360) % 360);
+        const latitude = Math.round(Math.sin(state.terminalAngle) * 54);
+        const longitude = Math.round((angle / 360 * 360 + 180) % 360 - 180);
+        const latText = `${Math.abs(latitude)}°${latitude >= 0 ? "N" : "S"}`;
+        const lonText = `${Math.abs(longitude)}°${longitude >= 0 ? "E" : "W"}`;
+        $("terminal-location").textContent = `${latitude >= 0 ? "北" : "南"}太平洋 · ${latText} ${lonText}`;
+      }
+
+      function updateSimulation(force = false) {
+        if (!state.viewingHistory) {
+          const snapshot = calculateSnapshot();
+          state.lastSnapshot = snapshot;
+          updateMap(snapshot);
+          $("visible-value").textContent = String(snapshot.visible.length).padStart(2, "0");
+          $("satellite-value").textContent = snapshot.current ? snapshot.current.id : "無鏈路";
+          $("latency-value").textContent = snapshot.latency === null ? "—" : String(snapshot.latency);
+          $("handover-value").textContent = String(state.handovers);
+          $("candidate-value").textContent = String(snapshot.candidates.length);
+          $("components-value").textContent = `${snapshot.components} / ${snapshot.isolated}${snapshot.isolated ? " · 有孤島" : " · 無孤島"}`;
+          $("routing-time-value").textContent = snapshot.routingTimeMs.toFixed(2);
+          $("connection-status").textContent = snapshot.current ? "● 已連線" : "● 無鏈路";
+          $("connection-status").classList.toggle("offline", !snapshot.current);
+          $("live-label").textContent = snapshot.current ? "鏈路正常" : "搜尋訊號";
+          $("route-value").textContent = snapshot.current
+            ? `終端 → ${snapshot.pathSatellites.join(" → ")} → ${snapshot.gateway.id}`
+            : "無仰角／ISL／閘道路徑";
+          const faultButton = $("satellite-fault-button");
+          const lastFaultUntil = state.offlineUntil.get(state.lastFaultSatelliteId);
+          if (lastFaultUntil > state.seconds) {
+            const remainingSeconds = Math.ceil(lastFaultUntil - state.seconds);
+            faultButton.textContent = `${state.lastFaultSatelliteId} 離線 ${Math.ceil(remainingSeconds / 60)} 分鐘`;
+            faultButton.disabled = true;
+          } else {
+            faultButton.textContent = "讓目前衛星離線 30 分鐘";
+            faultButton.disabled = !snapshot.current;
+          }
+          const gatewayButton = $("gateway-fault-button");
+          gatewayButton.textContent = state.closedGatewayId
+            ? `重新開啟 ${state.closedGatewayId}`
+            : `關閉 ${snapshot.gateway ? snapshot.gateway.id : "1 個閘道"}`;
+          if (force) {
+            updateTerminalReadout();
+            if (state.seconds === 0) state.history[0] = snapshot;
+          }
+          state.history.push({ seconds: state.seconds, selectedId: state.selectedId, latency: snapshot.latency });
+          if (state.history.length > 361) state.history.shift();
+          $("clock-value").textContent = formatClock(state.seconds);
+          $("timeline-range").value = "60";
+          $("timeline-hint").textContent = "拖曳時間軸回看事件";
+        }
+        renderEvents();
+        renderTimeline();
+      }
+
+      function setRunning(running) {
+        state.running = running;
+        $("play-label").textContent = running ? "暫停模擬" : "開始模擬";
+        $("play-icon").innerHTML = running
+          ? '<path d="M4.5 3.5h2.7v9H4.5zm4.3 0h2.7v9H8.8z" fill="currentColor"/>'
+          : '<path d="m5 3.2 7.5 4.8L5 12.8V3.2Z" fill="currentColor"/>';
+        $("live-label").textContent = running ? "即時模擬中" : (state.selectedId ? "鏈路正常" : "系統就緒");
+      }
+
+      $("play-button").addEventListener("click", () => setRunning(!state.running));
+      $("step-button").addEventListener("click", () => {
+        state.viewingHistory = false;
+        advance(60);
+      });
+      $("satellite-fault-button").addEventListener("click", () => {
+        const satellite = state.lastSnapshot && state.lastSnapshot.current;
+        if (!satellite) return;
+        state.offlineUntil.set(satellite.id, state.seconds + 1800);
+        state.lastFaultSatelliteId = satellite.id;
+        state.actionReason = "SATELLITE_FAILURE";
+        state.viewingHistory = false;
+        updateSimulation(true);
+      });
+      $("gateway-fault-button").addEventListener("click", () => {
+        if (state.closedGatewayId) {
+          state.closedGatewayId = null;
+          state.actionReason = "GATEWAY_RECOVERED";
+        } else {
+          const gateway = state.lastSnapshot && state.lastSnapshot.gateway
+            ? state.lastSnapshot.gateway
+            : gateways[0];
+          state.closedGatewayId = gateway.id;
+          state.actionReason = "GATEWAY_FAILURE";
+        }
+        state.viewingHistory = false;
+        updateSimulation(true);
+      });
+      $("reset-button").addEventListener("click", () => {
+        setRunning(false);
+        state.seconds = 0;
+        state.speed = 60;
+        state.minElevation = 15;
+        state.terminalAngle = 2.44;
+        state.selectedId = null;
+        state.gatewayId = null;
+        state.linkUp = null;
+        state.handovers = 0;
+        state.events = [];
+        state.history = [];
+        state.offlineUntil.clear();
+        state.lastFaultSatelliteId = null;
+        state.closedGatewayId = null;
+        state.actionReason = "ORBITAL_MOTION";
+        $("speed-range").value = "6";
+        $("speed-value").textContent = "每格前進 6 分鐘";
+        $("elevation-range").value = "15";
+        $("elevation-value").textContent = "15°";
+        satellites.forEach((satellite, index) => {
+          const position = index % 10;
+          satellite.angle = position * Math.PI * 2 / 10 + (satellite.ring ? .22 : 0);
+        });
+        $("timeline-range").value = "60";
+        state.viewingHistory = false;
+        updateSimulation(true);
+      });
+      $("elevation-range").addEventListener("input", (event) => {
+        state.minElevation = Number(event.target.value);
+        $("elevation-value").textContent = `${state.minElevation}°`;
+        state.actionReason = "ELEVATION_THRESHOLD";
+        state.viewingHistory = false;
+        updateSimulation(true);
+      });
+      $("speed-range").addEventListener("input", (event) => {
+        state.speed = Number(event.target.value);
+        $("speed-value").textContent = `每格前進 ${state.speed} 分鐘`;
+      });
+      $("timeline-range").addEventListener("input", (event) => {
+        const minutesAgo = 60 - Number(event.target.value);
+        if (minutesAgo === 0) {
+          state.viewingHistory = false;
+          $("timeline-hint").textContent = "拖曳時間軸回看事件";
+          updateSimulation();
+          return;
+        }
+        state.viewingHistory = true;
+        const requestedSeconds = Math.max(0, state.seconds - minutesAgo * 60);
+        const sample = [...state.history].reverse().find((entry) => entry.seconds <= requestedSeconds);
+        $("timeline-hint").textContent = sample
+          ? `${formatTime(sample.seconds).slice(0, 5)} · ${sample.selectedId || "無鏈路"}`
+          : "該時段尚無模擬資料";
+        if (sample) {
+          $("clock-value").textContent = formatClock(sample.seconds);
+          $("satellite-value").textContent = sample.selectedId || "無鏈路";
+          $("latency-value").textContent = sample.latency === null ? "—" : String(sample.latency);
+        }
+        renderTimeline();
+      });
+
+      function advance(seconds) {
+        const wasOffline = [...state.offlineUntil].some(([, until]) => until > state.seconds);
+        state.seconds += seconds;
+        const isOffline = [...state.offlineUntil].some(([, until]) => until > state.seconds);
+        state.actionReason = wasOffline && !isOffline ? "SATELLITE_RECOVERED" : "ORBITAL_MOTION";
+        const angularSpeed = .000013 * seconds;
+        satellites.forEach((satellite) => {
+          satellite.angle = (satellite.angle + satellite.direction * angularSpeed + Math.PI * 2) % (Math.PI * 2);
+        });
+        state.viewingHistory = false;
+        updateSimulation();
+      }
+
+      function simulateReportScenario(name, minElevation, failedSatelliteId = null) {
+        const initial = computeSnapshot({
+          minElevation,
+          terminalAngle: state.terminalAngle,
+          closedGatewayId: null,
+          selectedId: null,
+          disabledIds: new Set()
+        });
+        let previousId = initial.current ? initial.current.id : null;
+        let previousLink = previousId !== null;
+        let handovers = 0;
+        let linkDrops = 0;
+        let linkRecovers = 0;
+        const durationSeconds = 86400;
+        const sampleSeconds = 120;
+
+        for (let offset = sampleSeconds; offset <= durationSeconds; offset += sampleSeconds) {
+          const disabledIds = failedSatelliteId && offset <= 60 ? new Set([failedSatelliteId]) : new Set();
+          const snapshot = computeSnapshot({
+            minElevation,
+            terminalAngle: state.terminalAngle,
+            closedGatewayId: null,
+            selectedId: previousId,
+            disabledIds,
+            angleOffsetSeconds: offset
+          });
+          const nextId = snapshot.current ? snapshot.current.id : null;
+          const nextLink = nextId !== null;
+          if (previousId && nextId && previousId !== nextId) handovers += 1;
+          else if (previousLink && !nextLink) linkDrops += 1;
+          else if (!previousLink && nextLink) linkRecovers += 1;
+          previousId = nextId;
+          previousLink = nextLink;
+        }
+
+        return {
+          name,
+          settings: {
+            minimumElevationDegrees: minElevation,
+            disabledSatellite: failedSatelliteId,
+            satelliteOutageSeconds: failedSatelliteId ? 1800 : 0,
+            closedGateway: null
+          },
+          initial: {
+            connected: initial.current !== null,
+            activeSatellite: initial.current ? initial.current.id : null,
+            visibleSatellites: initial.visible.length,
+            candidateSatellites: initial.candidates.length,
+            connectedComponents: initial.components,
+            isolatedSatellites: initial.isolated,
+            latencyMs: initial.latency,
+            route: initial.current
+              ? ["TERMINAL", ...initial.pathSatellites, initial.gateway.id]
+              : null
+          },
+          projection: {
+            durationMinutes: durationSeconds / 60,
+            sampleIntervalSeconds: sampleSeconds,
+            handovers,
+            linkDrops,
+            linkRecovers
+          }
+        };
+      }
+
+      function buildReport() {
+        const current = state.lastSnapshot || computeSnapshot();
+        const faultScenarioSnapshot = computeSnapshot({
+          minElevation: 15,
+          terminalAngle: state.terminalAngle,
+          closedGatewayId: null,
+          selectedId: null,
+          disabledIds: new Set()
+        });
+        const failedSatelliteId = faultScenarioSnapshot.current
+          ? faultScenarioSnapshot.current.id
+          : satellites[0].id;
+        const handoversByReason = {};
+        state.events.filter((event) => event.type === "HANDOVER").forEach((event) => {
+          handoversByReason[event.reason] = (handoversByReason[event.reason] || 0) + 1;
+        });
+        const metrics = (snapshot) => ({
+          connected: snapshot.current !== null,
+          activeSatellite: snapshot.current ? snapshot.current.id : null,
+          visibleSatellites: snapshot.visible.length,
+          candidateSatellites: snapshot.candidates.length,
+          connectedComponents: snapshot.components,
+          isolatedSatellites: snapshot.isolated,
+          latencyMs: snapshot.latency,
+          routingTimeMs: Number(snapshot.routingTimeMs.toFixed(3)),
+          handoverPenaltyMs: snapshot.handoverPenaltyMs,
+          route: snapshot.current ? ["TERMINAL", ...snapshot.pathSatellites, snapshot.gateway.id] : null
+        });
+        return {
+          report: "Orbit Relay LEO simulation",
+          generatedAt: new Date().toISOString(),
+          simulationTime: formatClock(state.seconds),
+          modelNote: "Simplified 2D orbit and link model; not real satellite ephemeris.",
+          currentSettings: {
+            minimumElevationDegrees: state.minElevation,
+            simulationSpeed: state.speed,
+            closedGateway: state.closedGatewayId,
+            terminalAngleRadians: Number(state.terminalAngle.toFixed(4)),
+            handovers: state.handovers
+          },
+          currentSnapshot: metrics(current),
+          scenarioComparison: [
+            simulateReportScenario("正常巡航", 15),
+            simulateReportScenario("高仰角盲區", 85),
+            simulateReportScenario("衛星故障", 15, failedSatelliteId)
+          ],
+          handoverCountsByReason: handoversByReason,
+          events: state.events.map((event) => ({
+            simulationTime: formatClock(event.seconds),
+            type: event.type,
+            satellite: event.satelliteId,
+            message: event.message,
+            reason: event.reason
+          }))
+        };
+      }
+
+      function downloadFile(filename, content, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function csvCell(value) {
+        return `"${String(value ?? "").replace(/"/g, '""')}"`;
+      }
+
+      $("export-json-button").addEventListener("click", () => {
+        const report = buildReport();
+        downloadFile("orbit-relay-report.json", JSON.stringify(report, null, 2), "application/json;charset=utf-8");
+        updateSimulation(true);
+      });
+      $("export-csv-button").addEventListener("click", () => {
+        const report = buildReport();
+        const headers = [
+          "record_type", "scenario", "duration_minutes", "connected", "visible_satellites",
+          "candidate_satellites", "connected_components", "isolated_satellites", "latency_ms",
+          "projected_handovers", "projected_link_drops", "projected_link_recovers",
+          "simulation_time", "event_type", "satellite", "reason"
+        ];
+        const rows = [headers];
+        report.scenarioComparison.forEach((scenario) => rows.push([
+          "SCENARIO", scenario.name, scenario.projection.durationMinutes, scenario.initial.connected,
+          scenario.initial.visibleSatellites, scenario.initial.candidateSatellites,
+          scenario.initial.connectedComponents, scenario.initial.isolatedSatellites,
+          scenario.initial.latencyMs, scenario.projection.handovers, scenario.projection.linkDrops,
+          scenario.projection.linkRecovers, "", "", scenario.settings.disabledSatellite,
+          `仰角≥${scenario.settings.minimumElevationDegrees}°`
+        ]));
+        Object.entries(report.handoverCountsByReason).forEach(([reason, count]) => rows.push([
+          "HANDOVER_COUNT", "實際模擬紀錄", "", "", "", "", "", "", "", count,
+          "", "", "", "HANDOVER", "", reason
+        ]));
+        report.events.forEach((event) => rows.push([
+          "EVENT", "", "", "", "", "", "", "", "", "", "", "",
+          event.simulationTime, event.type, event.satellite, `${event.reason}: ${event.message}`
+        ]));
+        const csv = `\uFEFF${rows.map((row) => row.map(csvCell).join(",")).join("\r\n")}`;
+        downloadFile("orbit-relay-report.csv", csv, "text/csv;charset=utf-8");
+        updateSimulation(true);
+      });
+
+      addStars();
+      createMap();
+      createGroundTerminal();
+      updateTerminalReadout();
+      updateSimulation(true);
+      window.setInterval(() => {
+        if (state.running) advance(state.speed * 60);
+      }, 200);
+    })();
+  </script>
+</body>
+</html>
